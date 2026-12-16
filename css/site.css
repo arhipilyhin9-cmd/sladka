@@ -108,10 +108,10 @@ h1, h2, h3, .hero-wish, .penal-name { font-variant-numeric: lining-nums; }
 .menu-btn[aria-expanded="true"] { background: var(--color-ink); color: var(--color-paper); }
 .menu-btn { display: none; min-height: 44px; justify-content: center; padding: 0 var(--space-md); border-radius: var(--radius-pill); border: 1px solid var(--color-ink); background: var(--color-paper-2); color: var(--color-ink); font-weight: 600; cursor: pointer; }
 
-@media (max-width: 68rem) {
+@media (max-width: 74.99rem) {
   .header-phone-num { display: none; }
 }
-@media (max-width: 64rem) {
+@media (max-width: 74.99rem) {
   .menu-btn { display: inline-flex; align-items: center; }
   .nav { display: none; order: 4; flex: 1 1 100%; flex-direction: column; align-items: stretch; gap: var(--space-md); padding: var(--space-sm) 0 var(--space-md); }
   .nav.is-open { display: flex; }
@@ -126,6 +126,12 @@ h1, h2, h3, .hero-wish, .penal-name { font-variant-numeric: lining-nums; }
   .logo img { height: 36px; }
   .logo-slogan { padding-left: 0; }
   .header-row { min-height: 64px; gap: var(--space-xs) var(--space-sm); }
+}
+@media (max-width: 22.5rem) {
+  .logo img { height: 30px; }
+  .logo-slogan { font-size: 0.75rem; }
+  .header-actions { gap: var(--space-2xs); }
+  .menu-btn { padding: 0 var(--space-sm); }
 }
 
 /* ---------- первый экран ---------- */
@@ -235,7 +241,8 @@ h1, h2, h3, .hero-wish, .penal-name { font-variant-numeric: lining-nums; }
 .field input, .field textarea { width: 100%; min-height: 46px; padding: var(--space-sm); border: 1px solid var(--color-rule-strong); border-radius: var(--radius-card); background: var(--color-paper-2); color: var(--color-ink); line-height: 1.4; }
 .field textarea { resize: vertical; }
 #order-text { font-size: var(--text-sm); background: var(--color-paper); }
-.when { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: var(--space-sm); }
+.when { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: var(--space-sm); }
+.when .field, .when input { min-width: 0; }
 .when .field { margin-bottom: 0; }
 .ticket { background: var(--color-paper-2); border: 1px solid var(--color-rule); border-top: 2px solid var(--color-gold); border-radius: var(--radius-card); padding: var(--space-md); margin-bottom: var(--space-md); }
 .ticket-head { display: flex; justify-content: space-between; gap: var(--space-sm); font-weight: 600; padding-bottom: var(--space-xs); border-bottom: 1px solid var(--color-rule); margin-bottom: var(--space-xs); }
@@ -248,13 +255,14 @@ h1, h2, h3, .hero-wish, .penal-name { font-variant-numeric: lining-nums; }
 .order-warn { font-size: var(--text-sm); color: var(--color-ink); background: var(--color-paper-2); border: 1px solid var(--color-gold); border-radius: var(--radius-card); padding: var(--space-xs) var(--space-sm); margin-bottom: var(--space-sm); }
 
 /* новогодние карточки */
-.ng-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); gap: var(--space-md) var(--space-sm); }
+.ng-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-md) var(--space-sm); }
 @media (min-width: 64rem) { .ng-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-lg); } }
 .ng-card { display: flex; flex-direction: column; gap: var(--space-2xs); min-width: 0; }
 .ng-card-link { text-decoration: none; color: var(--color-ink); }
 .ng-card-link:hover .ng-name { text-decoration: underline; text-decoration-color: var(--color-gold); }
 .ng-photo { aspect-ratio: 3 / 4; overflow: hidden; border-radius: var(--radius-card); background: var(--color-paper-3); margin-bottom: var(--space-xs); }
 .ng-photo img { width: 100%; height: 100%; object-fit: cover; }
+@media (min-width: 40rem) and (max-width: 63.99rem) { .ng-photo { aspect-ratio: 4 / 3; } }
 .ng-name { font-family: var(--font-display); font-size: var(--text-lg); line-height: 1.1; }
 .ng-idea { font-size: var(--text-sm); color: var(--color-ink-2); }
 .ng-prices { font-size: var(--text-sm); font-weight: 600; }
