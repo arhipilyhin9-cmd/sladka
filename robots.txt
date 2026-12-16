@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://arhipilyhin9-cmd.github.io/sladka/sitemap.xml
