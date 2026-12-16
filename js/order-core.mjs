@@ -87,6 +87,14 @@ export function totalLine(c, st) {
   return s;
 }
 
+export function whenText(st, mode) {
+  const d = dateWords(st.date);
+  if (d && st.time) return `${d}, ${st.time}`;
+  if (d) return mode === 'msg' ? `${d}, время подскажу` : `${d}, время согласуем`;
+  if (st.time) return mode === 'msg' ? `дату подскажу, ${st.time}` : `дату согласуем, ${st.time}`;
+  return 'дату и время согласуем';
+}
+
 export function message(cat, st) {
   const c = compute(cat, st);
   const name = setName(c.set, st.variant);
@@ -100,27 +108,41 @@ export function message(cat, st) {
   } else {
     lines.push('Самовывоз, район Ивушки.');
   }
-  const when = [dateWords(st.date), st.time ? st.time : 'время подскажу'].filter(Boolean).join(', ');
-  lines.push(`Когда: ${when}.`);
+  lines.push(`Когда: ${whenText(st, 'msg')}.`);
   if (c.isToday) lines.push('На сегодня уточним, успеем ли.');
   lines.push(`Итого: ${fmt(c.total)}, предоплата 50% - ${fmt(c.prepay)}.`);
   if (st.comment && st.comment.trim()) lines.push(`Комментарий: ${st.comment.trim()}`);
   return lines.join('\n');
 }
 
-// Полка по бюджету: у каждого набора самый большой размер не дороже бюджета, по убыванию цены, до 6.
-export function shelf(cat, budget) {
-  if (budget === 'more') return { kind: 'big', items: cat.big };
+// Витрина: "все" - в заданном порядке с минимальной ценой; бюджет - самый большой размер не дороже суммы.
+export const ALL_ORDER = ['novogodniy', 'simvol-2027', 'klassik', 'na-dengi', 'na-lyubov', 'dvoynoy', 'snezhnoe-utro', 'oreshki', 'alya-rus'];
+export function showcase(cat, budget) {
+  const asks = cat.asks || [];
+  if (!budget || budget === 'all') {
+    const sets = ALL_ORDER.map((id) => cat.sets.find((s) => s.id === id)).filter(Boolean)
+      .map((set) => ({ type: 'set', set, size: set.sizes.reduce((a, z) => (z.price < a.price ? z : a)), all: true }));
+    return [...sets, ...asks.map((it) => ({ type: 'ask', it }))];
+  }
+  if (budget === 'more') return asks.filter((it) => it.to > 5000).map((it) => ({ type: 'ask', it, price: it.from }));
   const b = Number(budget) || 3000;
   const rows = [];
   cat.sets.forEach((set, i) => {
     const fit = set.sizes.filter((z) => z.price <= b);
     if (!fit.length) return;
-    const z = fit.reduce((a, x) => (x.price > a.price ? x : a));
-    rows.push({ set, size: z, i });
+    rows.push({ type: 'set', set, size: fit.reduce((a, x) => (x.price > a.price ? x : a)), i, price: 0 });
   });
-  rows.sort((a, b2) => b2.size.price - a.size.price || a.i - b2.i);
-  return { kind: 'sets', items: rows.slice(0, 6) };
+  rows.forEach((r) => { r.price = r.size.price; });
+  asks.forEach((it, i) => { if (it.from <= b) rows.push({ type: 'ask', it, i: 100 + i, price: it.from }); });
+  rows.sort((a, b2) => b2.price - a.price || a.i - b2.i);
+  return rows;
+}
+
+function plural(n, one, few, many) {
+  const m10 = n % 10, m100 = n % 100;
+  if (m10 === 1 && m100 !== 11) return one;
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
+  return many;
 }
 
 export function minPrice(set) {
@@ -140,28 +162,42 @@ export function imgTag(img, base, sizes, alt, cls = '', eager = false) {
   return `<img src="${src}" srcset="${srcset}" sizes="${sizes}" width="${width}" height="${height}" alt="${esc(alt)}"${cls ? ` class="${cls}"` : ''}${pos} ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`;
 }
 
-export function shelfHTML(cat, base, budget) {
-  const sh = shelf(cat, budget);
-  if (sh.kind === 'big') {
-    return sh.items.map((it) => `
-      <article class="shelf-card">
-        <div class="shelf-photo">${imgTag(cat.images[it.photo], base, '(min-width: 64rem) 22vw, (min-width: 40rem) 30vw, 46vw', it.alt)}</div>
-        <h3 class="shelf-name">${esc(it.name)}</h3>
-        <p class="shelf-size">${esc(it.unit)}</p>
-        <p class="shelf-tag">Большой подарок</p>
-        <p class="shelf-price">от ${fmt(it.from)}</p>
-        <button type="button" class="btn btn-ghost" data-ask="${esc(it.ask)}">Обсудить в ВК</button>
-      </article>`).join('');
-  }
-  return sh.items.map(({ set, size }) => `
-      <article class="shelf-card">
-        <div class="shelf-photo">${imgTag(cat.images[set.photo], base, '(min-width: 64rem) 22vw, (min-width: 40rem) 30vw, 46vw', set.alt)}</div>
-        <h3 class="shelf-name">${esc(set.name)}</h3>
-        <p class="shelf-size">${esc(sizeShort(size))}</p>
-        <p class="shelf-tag">${esc(set.tag)}</p>
-        <p class="shelf-price">${fmt(size.price)}</p>
-        <button type="button" class="btn btn-ghost" data-pick="${set.id}" data-pick-size="${size.id}">Выбрать</button>
-      </article>`).join('');
+export function showcaseHTML(cat, base, budget) {
+  const items = showcase(cat, budget);
+  const all = !budget || budget === 'all';
+  const sizes = '(min-width: 64rem) 30vw, (min-width: 40rem) 45vw, 46vw';
+  return items.map((x, n) => {
+    const extra = all && n >= 6 ? ' is-extra' : '';
+    if (x.type === 'ask') {
+      const it = x.it;
+      return `
+      <article class="card${extra}">
+        <div class="card-photo">${imgTag(cat.images[it.photo], base, sizes, it.alt)}</div>
+        <div class="card-body">
+          <h3 class="card-name">${esc(it.name)}</h3>
+          <p class="card-meta"><span class="card-tag">${esc(it.tag)}</span> · ${esc(it.unit)}</p>
+          <p class="card-price">${it.to > it.from ? 'от ' : ''}${fmt(it.from)}</p>
+          <button type="button" class="btn btn-ghost card-btn" data-ask="${esc(it.ask)}">Обсудить в ВК</button>
+        </div>
+      </article>`;
+    }
+    const { set, size } = x;
+    const many = set.sizes.length > 1;
+    const min = minPrice(set);
+    const meta = x.all && many ? `${set.sizes.length} ${plural(set.sizes.length, 'размер', 'размера', 'размеров')}` : sizeShort(size);
+    const price = x.all && many ? `от ${fmt(min)}` : fmt(size.price);
+    const sub = !x.all && many && min < size.price ? `<p class="card-sub">Другие размеры от ${fmt(min)}</p>` : '';
+    return `
+      <article class="card${extra}">
+        <div class="card-photo">${imgTag(cat.images[set.photo], base, sizes, set.alt)}</div>
+        <div class="card-body">
+          <h3 class="card-name">${esc(set.name)}</h3>
+          <p class="card-meta"><span class="card-tag">${esc(set.tag)}</span> · ${esc(meta)}</p>
+          <p class="card-price">${price}</p>${sub}
+          <button type="button" class="btn btn-ghost card-btn" data-pick="${set.id}" data-pick-size="${size.id}">Выбрать</button>
+        </div>
+      </article>`;
+  }).join('');
 }
 
 export function composerHTML(cat, base, st) {
@@ -194,11 +230,17 @@ export function composerHTML(cat, base, st) {
           return `<div class="opt"><button type="button" class="opt-toggle" data-option="${o.id}" aria-pressed="${!!v}"><span>${esc(o.title)}</span><span class="opt-price">+${fmt(o.price)}</span></button>${sub}</div>`;
         }).join('')}</div>
       </fieldset>` : '';
+  const name = setName(set, st.variant);
   return `
-      <fieldset class="step">
-        <legend class="step-title">Набор</legend>
-        <div class="pick-sets">${setsHTML}</div>
-      </fieldset>
+      <div class="chosen">
+        <div class="chosen-photo">${imgTag(cat.images[set.photo], base, '128px', '', 'chosen-img')}</div>
+        <div class="chosen-text">
+          <p class="chosen-name">${esc(set.msg ? set.name : '"' + name + '"')}</p>
+          <p class="card-tag">${esc(set.tag)}</p>
+          <button type="button" class="link-btn" data-change-set aria-expanded="${!!st.changing}" aria-controls="pick-sets">${st.changing ? 'Скрыть наборы' : 'Изменить набор'}</button>
+        </div>
+      </div>
+      <div class="pick-sets" id="pick-sets"${st.changing ? '' : ' hidden'}>${setsHTML}</div>
       <fieldset class="step">
         <legend class="step-title">Размер</legend>
         <div class="pick-sizes">${sizesHTML}</div>
@@ -212,8 +254,7 @@ export function ticketHTML(cat, st) {
   const rows = [];
   rows.push(`<li><span>${esc(`${c.set.msg ? c.set.name : '"' + name + '"'}, ${sizeShort(c.size)}`)}</span><b>${fmt(c.size.price)}</b></li>`);
   for (const o of c.opts) rows.push(`<li><span>${esc(o.text)}</span><b>+${fmt(o.price)}</b></li>`);
-  const when = [dateWords(st.date), st.time || 'время уточнит покупатель'].filter(Boolean).join(', ');
-  rows.push(`<li><span>${esc(when)}${c.isToday ? ', на сегодня' : ''}</span></li>`);
+  rows.push(`<li><span>${esc(whenText(st, 'ticket'))}${c.isToday ? ', на сегодня' : ''}</span></li>`);
   rows.push(`<li><span>${st.receive === 'delivery' ? `Доставка Яндекс Курьером${st.address ? ': ' + esc(st.address) : ''}` : 'Самовывоз, район Ивушки'}</span></li>`);
   if (st.comment && st.comment.trim()) rows.push(`<li><span>${esc(st.comment.trim())}</span></li>`);
   return `<p class="ticket-head"><span>Новая заявка</span><span class="ticket-sum">${fmt(c.total)}</span></p><ul class="ticket-rows">${rows.join('')}</ul>`;
@@ -237,4 +278,21 @@ export function payHTML(cat, st) {
         <li><p class="pay-step-title">Евгения подтверждает дату и время</p><p>Клубника готовится непосредственно к согласованной дате получения.</p></li>
         <li><p class="pay-step-title">Вам приходит ссылка на предоплату 50%</p>${step3}<p class="pay-after">После внесения предоплаты заказ считается оформленным.</p></li>
       </ol>`;
+}
+
+export function summaryHTML(cat, st) {
+  const c = compute(cat, st);
+  const name = setName(c.set, st.variant);
+  const rows = [`<li><span>${esc(`${c.set.msg ? c.set.name : '"' + name + '"'}, ${sizeShort(c.size)}`)}</span><b>${fmt(c.size.price)}</b></li>`];
+  for (const o of c.opts) rows.push(`<li><span>${esc(o.text)}</span><b>+${fmt(o.price)}</b></li>`);
+  const recv = st.receive === 'delivery' ? `Доставка Яндекс Курьером${st.address ? ': ' + esc(st.address.trim()) : ''}, оплата доставки при отправке` : 'Самовывоз, район Ивушки';
+  const when = st.date || st.time ? `Желаемая дата: ${esc(whenText(st, 'ticket'))}` : 'Дату и время согласуем в ВК';
+  return `
+        <p class="sum-head"><svg class="ico" width="18" height="26" aria-hidden="true"><use href="#s-berry"/></svg>Ваш заказ</p>
+        <ul class="sum-rows">${rows.join('')}</ul>
+        <div class="sum-total" id="order-total">
+          <p><span>Итого</span><b>${fmt(c.total)}</b></p>
+          <p class="sum-prepay"><span>Предоплата 50%</span><b>${fmt(c.prepay)}</b></p>
+        </div>
+        <ul class="sum-info"><li>${recv}</li><li>${when}${c.isToday ? '. На сегодня уточним, успеем ли' : ''}</li></ul>`;
 }
